@@ -52,7 +52,16 @@ function serviceWorker(cacheName: string, appShell: string[]): void {
             caches
               .match(request, { ignoreVary: true })
               .then((cached) => cached ?? caches.match('/__spa-fallback.html'))
-              .then((cached) => cached ?? Response.error()),
+              .then((cached) => {
+                if (!cached?.redirected) return cached ?? Response.error();
+
+                // A cached canonical URL redirect cannot be replayed as a navigation response.
+                return new Response(cached.body, {
+                  headers: cached.headers,
+                  status: cached.status,
+                  statusText: cached.statusText,
+                });
+              }),
           ),
       );
 

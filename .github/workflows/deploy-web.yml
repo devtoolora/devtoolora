@@ -50,6 +50,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:web
+      - name: Use the SPA shell for Cloudflare Pages 404 responses
+        run: cp out/web/__spa-fallback.html out/web/404.html
       - name: Create the Pages project on the first deploy
         run: |
           if ! npx --yes wrangler@4 pages project list | grep -qw "$PAGES_PROJECT"; then
