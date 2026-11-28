@@ -19,7 +19,63 @@ export type RegexResult = {
 
 const OUTPUT_LIMIT = 1_000_000;
 
-function substitution(source: string, match: RegexMatch, replacement: string): string {
+type ReplacementToken = { code: string; index: number; name?: string; text: string };
+
+const SINGLE_CODES = new Set(['$', '&', '`', "'"]);
+
+/**
+ * Finds what /\$(\$|&|`|'|<([^>]+)>|\d{1,2})/g matches, once per replacement rather than once per
+ * match, and without rescanning to the end from every "$<" when no ">" follows.
+ */
+function replacementTokens(replacement: string): ReplacementToken[] {
+  const tokens: ReplacementToken[] = [];
+  let close = replacement.indexOf('>');
+
+  for (let index = replacement.indexOf('$'); index !== -1;) {
+    const code = tokenCode(replacement, index, () => {
+      if (close !== -1 && close < index + 2) close = replacement.indexOf('>', index + 2);
+
+      return close;
+    });
+
+    if (code === undefined) {
+      index = replacement.indexOf('$', index + 1);
+
+      continue;
+    }
+
+    const name = code.startsWith('<') ? code.slice(1, -1) : undefined;
+
+    tokens.push({ code, index, ...(name === undefined ? {} : { name }), text: `$${code}` });
+    index = replacement.indexOf('$', index + 1 + code.length);
+  }
+
+  return tokens;
+}
+
+function tokenCode(
+  replacement: string,
+  index: number,
+  nextClose: () => number,
+): string | undefined {
+  const next = replacement.charAt(index + 1);
+
+  if (SINGLE_CODES.has(next)) return next;
+  if (next === '<') {
+    const close = nextClose();
+
+    return close > index + 2 ? replacement.slice(index + 1, close + 1) : undefined;
+  }
+
+  return /^\d{1,2}/.exec(replacement.slice(index + 1, index + 3))?.[0];
+}
+
+function substitution(
+  source: string,
+  match: RegexMatch,
+  replacement: string,
+  tokens: ReplacementToken[],
+): string {
   const pieces: string[] = [];
   let size = 0;
   let cursor = 0;
@@ -35,18 +91,18 @@ function substitution(source: string, match: RegexMatch, replacement: string): s
     pieces.push(piece);
   }
 
-  for (const token of replacement.matchAll(/\$(\$|&|`|'|<([^>]+)>|\d{1,2})/g)) {
+  for (const token of tokens) {
     append(replacement.slice(cursor, token.index));
-    const code = token[1]!;
-    let expanded = token[0];
+    const { code } = token;
+    let expanded = token.text;
 
     if (code === '$') expanded = '$';
     else if (code === '&') expanded = match.match;
     else if (code === '`') expanded = source.slice(0, match.index);
     else if (code === "'") expanded = source.slice(match.end);
     else if (code.startsWith('<') && Object.keys(match.groups).length > 0)
-      expanded = Object.hasOwn(match.groups, token[2] ?? '')
-        ? (match.groups[token[2] ?? ''] ?? '')
+      expanded = Object.hasOwn(match.groups, token.name ?? '')
+        ? (match.groups[token.name ?? ''] ?? '')
         : '';
     else if (/^\d/.test(code)) {
       const capture = Number(code);
@@ -58,7 +114,7 @@ function substitution(source: string, match: RegexMatch, replacement: string): s
     }
 
     append(expanded);
-    cursor = token.index + token[0].length;
+    cursor = token.index + token.text.length;
   }
 
   append(replacement.slice(cursor));
@@ -75,10 +131,11 @@ export function replaceRegexMatches(
   const pieces: string[] = [];
   let cursor = 0;
   let size = 0;
+  const tokens = literal ? [] : replacementTokens(replacement);
 
   for (const match of matches) {
     const prefix = source.slice(cursor, match.index);
-    const changed = literal ? replacement : substitution(source, match, replacement);
+    const changed = literal ? replacement : substitution(source, match, replacement, tokens);
 
     size += prefix.length + changed.length;
     if (size > OUTPUT_LIMIT)

@@ -4,7 +4,12 @@ import { parseCubicBezier } from '@devtoolora/functions/css';
 import { morseToText } from '@devtoolora/functions/encoding';
 import { rejectOutOfRangeNumbers } from '@devtoolora/functions/format';
 import { parsePageSelection } from '@devtoolora/functions/pdf';
-import { markdownToc } from '@devtoolora/functions/text';
+import {
+  findReplaceDetailed,
+  markdownToc,
+  numbersToWords,
+  testRegex,
+} from '@devtoolora/functions/text';
 import { parseRobots, testRobots } from '@devtoolora/functions/web';
 
 // Results pinned on the regexes these functions used before their linear rewrites, followed by
@@ -34,6 +39,8 @@ async function assertQuick(run: () => unknown): Promise<void> {
 }
 
 const robots = 'User-agent: *\nDisallow: /a#b\n';
+const styles = ['cardinal', 'ordinal', 'currency'] as const;
+const sample = 'ab12-cd 34 ab';
 const tocOptions = { bullet: '-', maxLevel: 6, minLevel: 1 } as const;
 
 describe('input regexes', () => {
@@ -309,6 +316,101 @@ describe('input regexes', () => {
     assert.equal(markdownToc('# a <<b>b> c', tocOptions).text, '- [a  c](#a-b-c)');
   });
 
+  it('keeps number words results', () => {
+    const cases: Array<[string, unknown]> = [
+      [
+        '1234',
+        [
+          'one thousand two hundred thirty-four',
+          'one thousand two hundred thirty-fourth',
+          'one thousand two hundred thirty-four and 00/100',
+        ],
+      ],
+      [
+        '-1,234.56',
+        { error: 'INVALID_INPUT', message: 'Line 1: Ordinal style needs a whole number.' },
+      ],
+      ['+ 12', ['twelve', 'twelfth', 'twelve and 00/100']],
+      [
+        '1 234 567',
+        [
+          'one million two hundred thirty-four thousand five hundred sixty-seven',
+          'one million two hundred thirty-four thousand five hundred sixty-seventh',
+          'one million two hundred thirty-four thousand five hundred sixty-seven and 00/100',
+        ],
+      ],
+      ['3.14', { error: 'INVALID_INPUT', message: 'Line 1: Ordinal style needs a whole number.' }],
+      ['.5', { error: 'INVALID_INPUT', message: 'Line 1: Input is not a number.' }],
+      ['5.', { error: 'INVALID_INPUT', message: 'Line 1: Input is not a number.' }],
+      ['1.2.3', { error: 'INVALID_INPUT', message: 'Line 1: Input is not a number.' }],
+      ['1.\u2028', { error: 'INVALID_INPUT', message: 'Line 1: Input is not a number.' }],
+      [
+        '1\u20282',
+        {
+          error: 'INVALID_INPUT',
+          message:
+            'Line 1: Separators must split the whole part into groups of three digits, as in 1,234,567. Write decimals with a period, as in 3.14.',
+        },
+      ],
+      ['  - 7  ', ['minus seven', 'minus seventh', 'minus seven and 00/100']],
+      ['0.00', { error: 'INVALID_INPUT', message: 'Line 1: Ordinal style needs a whole number.' }],
+      ['-0', ['zero', 'zeroth', 'zero and 00/100']],
+      ['1_000', ['one thousand', 'one thousandth', 'one thousand and 00/100']],
+      ['12.a', { error: 'INVALID_INPUT', message: 'Line 1: Input is not a number.' }],
+      [' 1', ['one', 'first', 'one and 00/100']],
+    ];
+
+    for (const [input, expected] of cases)
+      assert.deepEqual(
+        outcome(() => styles.map((style) => numbersToWords(input, style))),
+        expected,
+        input,
+      );
+  });
+
+  it('keeps named replacement results', () => {
+    const cases: Array<[string, unknown]> = [
+      ['[$&]', '[ab1]2-[cd] 34 [ab]'],
+      ['$1-$2', 'ab-12-cd- 34 ab-'],
+      ['$<w>!', 'ab!2-cd! 34 ab!'],
+      ['$<nope>', '2- 34 '],
+      ['$<>', '$<>2-$<> 34 $<>'],
+      ['$<w', '$<w2-$<w 34 $<w'],
+      ["$`|$'", '|2-cd 34 ab2-ab12-| 34 ab 34 ab12-cd 34 |'],
+      ['$$1', '$12-$1 34 $1'],
+      ['$10', 'ab02-cd0 34 ab0'],
+      ['$01', 'ab2-cd 34 ab'],
+      ['$9', '$92-$9 34 $9'],
+      ['$<w>$<w>', 'abab2-cdcd 34 abab'],
+      ['$', '$2-$ 34 $'],
+      ['>$<', '>$<2->$< 34 >$<'],
+      ['$<<w>>', '>2-> 34 >'],
+    ];
+
+    for (const [input, expected] of cases)
+      assert.deepEqual(
+        outcome(() => testRegex(sample, '(?<w>[a-z]+)(\\d)?', 'g', input).replacementPreview),
+        expected,
+        input,
+      );
+  });
+
+  it('keeps plain replacement results', () => {
+    const cases: Array<[string, unknown]> = [
+      ['$<w>', '$<w>12-$<w> 34 $<w>'],
+      ['$1', '$112-$1 34 $1'],
+      ['$<x', '$<x12-$<x 34 $<x'],
+      ['$&$&', 'abab12-cdcd 34 abab'],
+    ];
+
+    for (const [input, expected] of cases)
+      assert.deepEqual(
+        outcome(() => testRegex(sample, '[a-z]+', 'g', input).replacementPreview),
+        expected,
+        input,
+      );
+  });
+
   it('stays linear on long separators, comments and strings', async () => {
     await assertQuick(() => outcome(() => rejectOutOfRangeNumbers(`"${long('\\"')}`)));
     await assertQuick(() => parseRobots(`#${long('#')}\u2028x`));
@@ -325,5 +427,19 @@ describe('input regexes', () => {
     );
 
     await assertQuick(() => parseCubicBezier(`cubic-bezier(${long('cubic-bezier((')}`));
+
+    for (const end of ['\u2028', '\u2029'])
+      await assertQuick(() => outcome(() => numbersToWords(`+${long(' ')}.a${end}b`, 'cardinal')));
+
+    // Up to 999 matches each expanded the 4,000-unit replacement again.
+    const replacement = `$<${long('$<=', 3_998)}`;
+
+    await assertQuick(() =>
+      outcome(() => findReplaceDetailed('ab'.repeat(999), 'a', replacement, { regex: true })),
+    );
+
+    await assertQuick(() =>
+      outcome(() => testRegex('ab'.repeat(999), '(?<x>a)', 'g', replacement)),
+    );
   });
 });
