@@ -3,7 +3,7 @@
 All notable changes to Dev Toolora are listed here. The project follows
 [Semantic Versioning](https://semver.org/).
 
-## 0.9.0 - Unreleased
+## 0.9.0 - 2026-11-28
 
 The first public release, as a public beta on the web and as an extension for VS Code, Cursor,
 Antigravity and other VS Code-compatible editors. The desktop app follows in a later release.
