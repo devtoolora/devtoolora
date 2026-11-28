@@ -109,17 +109,45 @@ describe('detectContext', () => {
       );
   });
 
+  it('keeps YAML results', () => {
+    const cases: Array<[string, unknown]> = [
+      ['name: x\nother: y', 'yaml'],
+      ['- a: 1\n- b: 2', 'yaml'],
+      ['a: b\nc:\u2028d', 'yaml'],
+      ['a: b\nc: \u2028 d', 'yaml'],
+      ['a: b\nc:  \r', 'yaml'],
+      ['a: b\nc: x\ry', null],
+      ['a: b\n  key.sub-x : v', 'yaml'],
+      ['a:b\nc:d', 'yaml'],
+      ['a: b\n-c: d', null],
+      ['a: b\n- : d', null],
+      ['a: b\né: x', null],
+      ['a: b\n\tk\t:\tv', 'yaml'],
+      ['a: b\r\nc: d', 'yaml'],
+    ];
+
+    for (const [input, expected] of cases)
+      assert.deepEqual(
+        outcome(() => detectContext(input)?.kind ?? null),
+        expected,
+        input,
+      );
+  });
+
   it('detects a frame on its own line only', () => {
     assert.equal(detectContext('Error\n    at main (/app/index.js:4:11)')?.kind, 'stackTrace');
     assert.equal(detectContext('at main\n(/app/index.js:4:11)'), undefined);
   });
 
-  it('stays linear on long curl, HTTP and stack trace lookalikes', async () => {
+  it('stays linear on long curl, HTTP, stack trace and YAML lookalikes', async () => {
     await assertQuick(() => detectContext(`curl ${long(' ')}x`));
     await assertQuick(() => detectContext(`GET / HTTP/1.1\na:${long(' ')}x`));
     await assertQuick(() => detectContext(`GET / HTTP/1.1\n${long('a:')}\rx`));
     await assertQuick(() => detectContext(`at ${long(' ')}x`));
     await assertQuick(() => detectContext(`at a(${long('!(')}`));
     await assertQuick(() => detectContext(`Traceback (most recent call last):\n${long('\n')}x`));
+
+    for (const end of ['\r', '\u2028', '\u2029'])
+      await assertQuick(() => detectContext(`a: b\nA:${long(' ')}x${end}y`));
   });
 });
