@@ -276,7 +276,18 @@ function looksLikeQueryString(value: string): boolean {
 function looksLikeYaml(value: string): boolean {
   const lines = value.split(/\r?\n/).filter((line) => line.trim() !== '');
 
-  return (
-    lines.length >= 2 && lines.every((line) => /^\s*(?:-\s+)?[A-Za-z_][\w.-]*\s*:\s*.*$/.test(line))
-  );
+  return lines.length >= 2 && lines.every(isYamlLine);
+}
+
+const YAML_KEY = /^\s*(?:-\s+)?[A-Za-z_][\w.-]*\s*:/;
+
+/**
+ * Tests a line against /^\s*(?:-\s+)?[A-Za-z_][\w.-]*\s*:\s*.*$/ without retrying every split of
+ * the space after the colon: "\s*.*$" matches exactly when no line terminator follows the leading
+ * whitespace of the value.
+ */
+function isYamlLine(line: string): boolean {
+  const key = YAML_KEY.exec(line);
+
+  return key !== null && !LINE_TERMINATOR.test(line.slice(key[0].length).trimStart());
 }
