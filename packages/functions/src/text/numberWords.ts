@@ -107,11 +107,33 @@ function toOrdinal(words: string): string {
   return `${head}${last}th`;
 }
 
+/**
+ * The captures of /^([+-]?)\s*([^.]*)(?:\.(.*))?$/ without retrying every split of a space run:
+ * the whole part runs from the first non-space to the first ".", and the decimals after it must not
+ * hold a line terminator, which "." cannot cross.
+ */
+function splitNumber(
+  value: string,
+): { decimals?: string; sign: string; whole: string } | undefined {
+  const sign = /^[+-]/.test(value) ? value.charAt(0) : '';
+  const rest = value.slice(sign.length);
+  const start = rest.length - rest.trimStart().length;
+  const dot = rest.indexOf('.', start);
+
+  if (dot === -1) return { sign, whole: rest.slice(start) };
+
+  const decimals = rest.slice(dot + 1);
+
+  return /[\n\r\u2028\u2029]/.test(decimals)
+    ? undefined
+    : { decimals, sign, whole: rest.slice(start, dot) };
+}
+
 function parse(value: string): { decimals: string; digits: string; negative: boolean } {
-  const match = /^([+-]?)\s*([^.]*)(?:\.(.*))?$/.exec(value.trim());
-  const whole = match?.[2] ?? '';
+  const match = splitNumber(value.trim());
+  const whole = match?.whole ?? '';
   const digits = thousandsGroups.test(whole) ? whole.replace(/[,_\s]/g, '') : whole;
-  const decimals = match?.[3] ?? '';
+  const decimals = match?.decimals ?? '';
 
   if (!/^\d+$/.test(digits)) {
     fail(
@@ -121,7 +143,7 @@ function parse(value: string): { decimals: string; digits: string; negative: boo
     );
   }
 
-  if (match?.[3] !== undefined && !/^\d+$/.test(decimals)) fail('Input is not a number.');
+  if (match?.decimals !== undefined && !/^\d+$/.test(decimals)) fail('Input is not a number.');
 
   if (digits.replace(/^0+/, '').length > maxIntegerDigits) {
     fail(`The integer part is limited to ${maxIntegerDigits} digits.`);
@@ -131,7 +153,7 @@ function parse(value: string): { decimals: string; digits: string; negative: boo
     fail(`The decimal part is limited to ${maxDecimalDigits} decimal digits.`);
   }
 
-  return { decimals, digits, negative: match?.[1] === '-' && /[1-9]/.test(digits + decimals) };
+  return { decimals, digits, negative: match?.sign === '-' && /[1-9]/.test(digits + decimals) };
 }
 
 export function numberToWords(value: string, style: NumberWordsStyle): string {
