@@ -18,10 +18,9 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  quality:
+  # The checks run as parallel jobs; vsix waits for all of them.
+  static:
     runs-on: ubuntu-22.04
-    env:
-      SITE_URL: ${{ vars.SITE_URL }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -42,6 +41,40 @@ jobs:
           # Type-aware lint over the whole catalog outgrows the default heap on the runner.
           NODE_OPTIONS: --max-old-space-size=4096
       - run: npm run knip
+
+  unit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+      - run: npm run generate
+      - run: npm run test:coverage
+
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
@@ -56,9 +89,7 @@ jobs:
           path: apps/vscode/dist
           if-no-files-found: error
           retention-days: 1
-      - run: npm run test:coverage
       - run: npm run test:release
-      - run: npx playwright test --config playwright.browser.config.ts
       - run: npm run package:verify
       - uses: actions/upload-artifact@v7
         with:
@@ -67,8 +98,34 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  browser:
+    runs-on: ubuntu-22.04
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # Runs on a cache hit too: the system deps come from apt.
+      - run: npx playwright install --with-deps chromium
+      # Builds its own copy so the browser tests do not wait for the build job.
+      - run: npm run build
+      - run: npx playwright test --config playwright.browser.config.ts
+
   vsix:
-    needs: quality
+    needs: [static, unit, build, browser]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -76,7 +133,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # vsce still needs node_modules; the extension build comes from the quality job.
+      # vsce still needs node_modules; the extension build comes from the build job.
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
@@ -95,7 +152,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [quality, vsix]
+    needs: [static, unit, build, browser, vsix]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
