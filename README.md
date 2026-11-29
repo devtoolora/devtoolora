@@ -1,5 +1,13 @@
 # Dev Toolora
 
+[Try it on the web](https://devtoolora.com) ·
+[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=devtoolora.devtoolora)
+
+[![VS Marketplace version](https://img.shields.io/visual-studio-marketplace/v/devtoolora.devtoolora)](https://marketplace.visualstudio.com/items?itemName=devtoolora.devtoolora)
+[![VS Marketplace installs](https://img.shields.io/visual-studio-marketplace/i/devtoolora.devtoolora)](https://marketplace.visualstudio.com/items?itemName=devtoolora.devtoolora)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/devtoolora/devtoolora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devtoolora/devtoolora/actions/workflows/ci.yml)
+
 More than 250 developer tools that run on your computer, on the web and in VS Code, Cursor,
 Antigravity and other VS Code-compatible editors. Format and validate JSON, YAML and XML, encode and
 decode Base64, URLs and JWTs, inspect certificates and keys, generate UUIDs, hashes and passwords,
