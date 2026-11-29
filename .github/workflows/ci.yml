@@ -98,8 +98,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  browser:
+  # Playwright splits the browser tests across three parallel shards.
+  browser-shard:
+    name: browser (${{ matrix.shard }}/3)
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       SITE_URL: ${{ vars.SITE_URL }}
     steps:
@@ -122,7 +128,22 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # Builds its own copy so the browser tests do not wait for the build job.
       - run: npm run build
-      - run: npx playwright test --config playwright.browser.config.ts
+      - run: npx playwright test --config playwright.browser.config.ts --shard=${{ matrix.shard }}/3
+
+  # One stable check name for the ruleset, whatever the shard count.
+  browser:
+    needs: browser-shard
+    if: always()
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check that every browser shard passed
+        env:
+          RESULT: ${{ needs.browser-shard.result }}
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "::error::Browser shards finished with: $RESULT"
+            exit 1
+          fi
 
   vsix:
     needs: [static, unit, build, browser]
