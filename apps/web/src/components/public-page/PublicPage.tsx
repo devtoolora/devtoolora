@@ -2,12 +2,12 @@ import { ArrowRight, CloudOff, ExternalLink } from 'lucide-react';
 import type React from 'react';
 import { Link } from 'react-router';
 import { Breadcrumbs } from '../breadcrumbs';
-import { Badge } from '../ui';
 import {
   aboutSurfaces,
   type PublicPageCommand,
   publicPageContent,
   type PublicPageFeature,
+  type PublicPageInstall,
   type PublicPageKind,
   type PublicPageScreenshot,
 } from './publicPageContent';
@@ -87,6 +87,21 @@ function PageScreenshot({ alt, name }: PublicPageScreenshot): React.JSX.Element 
   );
 }
 
+function InstallActions({ command, href, label, note }: PublicPageInstall): React.JSX.Element {
+  return (
+    <div className={styles.install}>
+      <a className={styles.installAction} href={href} rel="noreferrer" target="_blank">
+        {label}
+        <ExternalLink aria-hidden="true" size={14} />
+      </a>
+      <p>
+        Or open Quick Open (Cmd+P or Ctrl+P) and run <code>{command}</code>
+      </p>
+      <p>{note}</p>
+    </div>
+  );
+}
+
 function CommandSection({ commands }: { commands: PublicPageCommand[] }): React.JSX.Element {
   return (
     <section className={styles.section}>
@@ -115,14 +130,7 @@ export function PublicPage({ kind }: PublicPageProps): React.JSX.Element {
         <p className={styles.eyebrow}>{page.eyebrow}</p>
         <h1>{page.title}</h1>
         <p>{page.lead}</p>
-        {page.status && (
-          <div className={styles.status}>
-            <Badge size="sm" variant="calibration">
-              {page.status}
-            </Badge>
-            <span>{page.statusNote}</span>
-          </div>
-        )}
+        {page.install && <InstallActions {...page.install} />}
       </header>
 
       {page.screenshot && <PageScreenshot {...page.screenshot} />}

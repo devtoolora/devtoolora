@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   UserX,
 } from 'lucide-react';
-import { GITHUB_URL, ISSUES_URL } from '@/lib/siteLinks';
+import { GITHUB_URL, ISSUES_URL, MARKETPLACE_URL } from '@/lib/siteLinks';
 
 export type PublicPageKind = 'about' | 'extension';
 
@@ -29,6 +29,13 @@ export interface PublicPageCommand {
   text: string;
 }
 
+export interface PublicPageInstall {
+  command: string;
+  href: string;
+  label: string;
+  note: string;
+}
+
 export interface PublicPageScreenshot {
   alt: string;
   name: string;
@@ -39,10 +46,9 @@ export interface PublicPageContent {
   eyebrow: string;
   features: PublicPageFeature[];
   featuresTitle: string;
+  install?: PublicPageInstall;
   lead: string;
   screenshot?: PublicPageScreenshot;
-  status?: string;
-  statusNote?: string;
   title: string;
 }
 
@@ -134,13 +140,17 @@ export const publicPageContent: Record<PublicPageKind, PublicPageContent> = {
       },
     ],
     featuresTitle: 'What you get',
+    install: {
+      command: 'ext install devtoolora.devtoolora',
+      href: MARKETPLACE_URL,
+      label: 'Install from VS Marketplace',
+      note: 'Open VSX for Cursor and other editors is coming soon.',
+    },
     lead: 'Select text, pick a tool and put the result back without leaving your file. For VS Code 1.96 or newer and compatible editors.',
     screenshot: {
       alt: 'The Dev Toolora extension in VS Code with the JSON Format tool, showing input on the left and formatted JSON on the right.',
       name: 'extension',
     },
-    status: 'Coming soon',
-    statusNote: 'The Marketplace link will appear here when the extension is published.',
     title: 'Run tools on your selection, inside your editor.',
   },
 };
