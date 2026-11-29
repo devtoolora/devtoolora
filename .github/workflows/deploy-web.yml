@@ -1,8 +1,22 @@
 name: Deploy web
 
-# Builds the web app and deploys it to Cloudflare Pages when a release is published,
-# or by hand for any ref (for example main, or a release tag).
+# Builds the web app and deploys it to Cloudflare Pages when a push to main changes the web build,
+# when a release is published, or by hand for any ref (for example main, or a release tag).
 on:
+  push:
+    branches:
+      - main
+    # Everything the web build reads; docs-only and extension-only changes skip the deploy.
+    paths:
+      - apps/web/**
+      - packages/**
+      - scripts/**
+      - .nvmrc
+      - package.json
+      - package-lock.json
+      - turbo.json
+      - tsconfig*.json
+      - .github/workflows/deploy-web.yml
   release:
     types: [published]
   workflow_dispatch:
