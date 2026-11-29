@@ -12,8 +12,15 @@ npm install
 npm run dev:web         # web app on http://localhost:5173
 ```
 
-To try the VS Code extension, run `npm run package` and install `devtoolora.vsix` with
-`code --install-extension devtoolora.vsix`.
+### VS Code extension
+
+- `npm run build:vscode` builds the metadata, the extension host and the webview.
+- `npm run package:verify` builds and checks a temporary VSIX.
+- `npm run package` creates `devtoolora.vsix`, one package for every platform. Install it with
+  `code --install-extension devtoolora.vsix`.
+
+The extension host bundle and webview are written to `apps/vscode/dist`. Portable tools live in
+`@devtoolora/tools`; the webview runs the audited `@devtoolora/browser-catalog` in its local worker.
 
 ## Where things live
 
