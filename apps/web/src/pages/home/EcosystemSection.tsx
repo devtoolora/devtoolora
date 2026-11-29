@@ -1,7 +1,8 @@
-import { ArrowRight, Globe2 } from 'lucide-react';
+import { ArrowRight, ExternalLink, Globe2 } from 'lucide-react';
 import type React from 'react';
 import { Link } from 'react-router';
 import { BrandMark } from '@components';
+import { MARKETPLACE_URL } from '@/lib/siteLinks';
 import styles from './EcosystemSection.module.scss';
 
 function VsCodeIcon({ size = 16 }: { size?: number }): React.JSX.Element {
@@ -119,10 +120,16 @@ function EcosystemCopy(): React.JSX.Element {
         Dev Toolora runs locally with the same tools on the web and in VS Code. Settings and
         favorites stay on each device.
       </p>
-      <Link className={styles.outlineAction} to="/extension">
-        Explore the extension
-        <ArrowRight aria-hidden="true" size={17} />
-      </Link>
+      <div className={styles.ecosystemActions}>
+        <Link className={styles.outlineAction} to="/extension">
+          Explore the extension
+          <ArrowRight aria-hidden="true" size={17} />
+        </Link>
+        <a className={styles.outlineAction} href={MARKETPLACE_URL} rel="noreferrer" target="_blank">
+          Install from VS Marketplace
+          <ExternalLink aria-hidden="true" size={15} />
+        </a>
+      </div>
     </div>
   );
 }

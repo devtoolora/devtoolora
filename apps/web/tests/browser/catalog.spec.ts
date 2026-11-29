@@ -432,8 +432,10 @@ test('connects truthful public routes and registers the PWA from direct visits',
   ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-    await expect(page.getByText('Coming soon')).toHaveCount(path === '/about' ? 0 : 1);
-    await expect(page.getByRole('link', { name: /download|install/i })).toHaveCount(0);
+
+    await expect(page.getByRole('link', { name: 'Install from VS Marketplace' })).toHaveCount(
+      path === '/about' ? 0 : 1,
+    );
   }
 
   expect(
