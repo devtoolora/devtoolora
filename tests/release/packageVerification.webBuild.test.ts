@@ -428,8 +428,14 @@ describe('package verification', () => {
 
     assert.equal(
       htmlFiles.length,
-      prerenderedCount + 1,
-      `${prerenderedCount} prerendered documents plus the SPA fallback should be built`,
+      prerenderedCount + 2,
+      `${prerenderedCount} prerendered documents plus the SPA fallback and its 404 copy should be built`,
+    );
+
+    assert.equal(
+      readFileSync(join(webRoot, '404.html'), 'utf8'),
+      readFileSync(join(webRoot, '__spa-fallback.html'), 'utf8'),
+      'Cloudflare Pages serves 404.html for unknown routes, so it must be the SPA shell',
     );
 
     for (const [path, title] of [

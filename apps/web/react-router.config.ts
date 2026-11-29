@@ -1,5 +1,5 @@
 import type { Config } from '@react-router/dev/config';
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeServiceWorker } from '../../scripts/vite/service-worker';
 import { optimizePrerenderedPages, writeCrawlerFiles } from '../../scripts/vite/web-output';
@@ -47,6 +47,8 @@ export default {
     mkdirSync(webOutDir, { recursive: true });
     cpSync(join(buildDirectory, 'client'), webOutDir, { recursive: true });
     optimizePrerenderedPages(webOutDir);
+    // Cloudflare Pages answers unknown routes with 404.html; it must be the SPA shell.
+    copyFileSync(join(webOutDir, '__spa-fallback.html'), join(webOutDir, '404.html'));
 
     writeServiceWorker(
       webOutDir,
