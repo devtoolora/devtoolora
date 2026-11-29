@@ -44,8 +44,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:web
-      - name: Use the SPA shell for Cloudflare Pages 404 responses
-        run: cp out/web/__spa-fallback.html out/web/404.html
       - name: Install Wrangler
         run: npm install --prefix "$RUNNER_TEMP/devtoolora-wrangler" --no-save --no-package-lock wrangler@4
       - name: Deploy to Cloudflare Pages

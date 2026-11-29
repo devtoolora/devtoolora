@@ -43,9 +43,12 @@ imports Tauri JavaScript APIs; the native container lives on the `feature/native
 
 Set `SITE_URL` to an HTTP(S) production origin when building to emit canonical
 URLs and `sitemap.xml`. Local builds intentionally omit both. Static hosting
-must serve files from `out/web` and use `__spa-fallback.html` for unmatched
-client navigations. The service worker precaches the shared shell and worker,
-then runtime-caches visited tool pages and optional FIGlet fonts.
+must serve files from `out/web` and answer unmatched client navigations with
+the SPA shell: the build copies `__spa-fallback.html` to `404.html`, which
+Cloudflare Pages serves with a 404 status. Do not add a `_redirects` rewrite to
+`__spa-fallback.html`; Pages redirects `.html` URLs and the rewrite loops. The
+service worker precaches the shared shell and worker, then runtime-caches
+visited tool pages and optional FIGlet fonts.
 
 Worker guide data is losslessly compressed at build time and decoded locally,
 so a cold offline worker does not need to import a separate documentation
