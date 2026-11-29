@@ -3,6 +3,22 @@
 All notable changes to Dev Toolora are listed here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.9.1 - 2026-11-29
+
+The extension is now on the VS Code Marketplace, and the web and Marketplace pages point to it.
+
+### Web
+
+- The Extension page and the home page link to the extension on the VS Code Marketplace, and the
+  Extension page shows how to install it from Quick Open.
+- Tool pages and the home page have clearer titles in search results and browser tabs.
+
+### VS Code extension
+
+- A clearer name and more keywords on the Marketplace, so the extension is easier to find.
+- The Marketplace page lists popular tools, explains why everything runs locally and links to the
+  website, the source code and the issue tracker.
+
 ## 0.9.0 - 2026-11-28
 
 The first public release, as a public beta on the web and as an extension for VS Code, Cursor,
