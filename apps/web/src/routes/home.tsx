@@ -21,7 +21,7 @@ export async function clientLoader({
 
 export const meta: MetaFunction = () =>
   routeMeta(
-    'Dev Toolora — Local Developer Tools',
+    'Dev Toolora — 250+ Free Developer Tools That Run Locally',
     'Format, convert, inspect, generate, and debug locally. No uploads required.',
     '/',
   );
