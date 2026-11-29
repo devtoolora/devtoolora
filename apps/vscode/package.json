@@ -1,6 +1,6 @@
 {
   "name": "devtoolora",
-  "displayName": "Dev Toolora: Local Developer Tools",
+  "displayName": "Dev Toolora: JSON, JWT, Base64 & 250+ Local Dev Tools",
   "icon": "media/icon.png",
   "galleryBanner": {
     "color": "#0b172d",
@@ -15,7 +15,7 @@
     "type": "git",
     "url": "https://github.com/devtoolora/devtoolora.git"
   },
-  "homepage": "https://github.com/devtoolora/devtoolora#readme",
+  "homepage": "https://devtoolora.com",
   "bugs": {
     "url": "https://github.com/devtoolora/devtoolora/issues"
   },
@@ -42,7 +42,21 @@
     "regex",
     "converter",
     "formatter",
-    "pdf"
+    "pdf",
+    "json formatter",
+    "json to typescript",
+    "jwt decoder",
+    "base64 decode",
+    "url encode",
+    "timestamp",
+    "epoch",
+    "csv",
+    "toml",
+    "sql formatter",
+    "diff",
+    "case converter",
+    "color",
+    "qr code"
   ],
   "main": "./dist/extension.js",
   "scripts": {
