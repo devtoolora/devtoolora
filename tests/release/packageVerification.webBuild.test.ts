@@ -442,9 +442,12 @@ describe('package verification', () => {
       ['extension/index.html', 'VS Code Extension — Dev Toolora'],
       ['about/index.html', 'About — Dev Toolora'],
       ['desktop/index.html', 'Dev Toolora Desktop'],
-      ['tools/json-format/index.html', 'JSON Format — Dev Toolora'],
-      ['tools/base64-decode/index.html', 'Base64 Decode — Dev Toolora'],
-      ['tools/url-decode/index.html', 'URL Decode — Dev Toolora'],
+      ['tools/json-format/index.html', 'JSON Format – Free, Offline, No Upload \\| Dev Toolora'],
+      [
+        'tools/base64-decode/index.html',
+        'Base64 Decode – Free, Offline, No Upload \\| Dev Toolora',
+      ],
+      ['tools/url-decode/index.html', 'URL Decode – Free, Offline, No Upload \\| Dev Toolora'],
     ] as const) {
       assert.match(
         readFileSync(join(webRoot, path), 'utf8'),

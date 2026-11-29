@@ -4,6 +4,15 @@ declare const __SITE_URL__: string | undefined;
 
 const siteUrl = typeof __SITE_URL__ === 'undefined' ? undefined : __SITE_URL__;
 
+// Search results cut titles at about 60 characters, so long tool names drop the last claim.
+const titleLimit = 60;
+
+export function toolPageTitle(name: string): string {
+  const title = `${name} – Free, Offline, No Upload | Dev Toolora`;
+
+  return title.length <= titleLimit ? title : `${name} – Free, Offline | Dev Toolora`;
+}
+
 export function routeMeta(
   title: string,
   description: string,

@@ -21,7 +21,7 @@ import {
 import { Breadcrumbs } from '@components';
 import { ToolWorkspace, useToolContent } from '@devtoolora/tool-ui';
 import { catalogOrigin, useFavorites } from '@/features/tools';
-import { routeMeta } from '../lib/seo';
+import { routeMeta, toolPageTitle } from '../lib/seo';
 import { webToolRunnerHost } from '../lib/toolRunnerHost';
 import { webToolAliases, webToolMetadata } from '../toolMetadata.generated';
 import styles from './tool-detail.module.scss';
@@ -53,7 +53,7 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, params }) => {
     return [{ title: 'Tool not found — Dev Toolora' }, { name: 'robots', content: 'noindex' }];
 
   const meta = routeMeta(
-    `${tool.name} — Dev Toolora`,
+    toolPageTitle(tool.name),
     tool.description,
     `/tools/${tool.aliasOf ?? tool.slug}`,
   );
