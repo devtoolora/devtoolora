@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   UserX,
 } from 'lucide-react';
-import { GITHUB_URL, ISSUES_URL, MARKETPLACE_URL } from '@/lib/siteLinks';
+import { GITHUB_URL, ISSUES_URL, MARKETPLACE_URL, OPEN_VSX_URL } from '@/lib/siteLinks';
 
 export type PublicPageKind = 'about' | 'extension';
 
@@ -29,10 +29,17 @@ export interface PublicPageCommand {
   text: string;
 }
 
-export interface PublicPageInstall {
-  command: string;
+export type PublicPageInstallVariant = 'primary' | 'secondary';
+
+interface PublicPageInstallLink {
   href: string;
   label: string;
+  variant: PublicPageInstallVariant;
+}
+
+export interface PublicPageInstall {
+  command: string;
+  links: PublicPageInstallLink[];
   note: string;
 }
 
@@ -142,9 +149,11 @@ export const publicPageContent: Record<PublicPageKind, PublicPageContent> = {
     featuresTitle: 'What you get',
     install: {
       command: 'ext install devtoolora.devtoolora',
-      href: MARKETPLACE_URL,
-      label: 'Install from VS Marketplace',
-      note: 'Open VSX for Cursor and other editors is coming soon.',
+      links: [
+        { href: MARKETPLACE_URL, label: 'Install from VS Marketplace', variant: 'primary' },
+        { href: OPEN_VSX_URL, label: 'Get it on Open VSX', variant: 'secondary' },
+      ],
+      note: 'Pick Open VSX in Cursor, Antigravity and other editors that install extensions from it.',
     },
     lead: 'Select text, pick a tool and put the result back without leaving your file. For VS Code 1.96 or newer and compatible editors.',
     screenshot: {
