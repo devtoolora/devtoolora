@@ -5,12 +5,15 @@ export const PREWARM_STEPS = 260;
 export const PREWARM_SLICE = 16;
 // a fence may never report SIGNALED (seen in Safari), so prewarm waits a bounded number of frames
 export const FENCE_WAIT_FRAMES = 6;
+// whatever stalls prewarm, the field is revealed this long after init
+export const PREWARM_DEADLINE_MS = 3000;
 
 const MAX_DT = 1 / 30;
 
 export type WorkerHostDeps = {
   cancelFrame(id: number): void;
   createField(canvas: OffscreenCanvas, side: number, isLight: boolean): FlowField | null;
+  now?(): number;
   post(event: FlowFieldEvent): void;
   requestFrame(callback: (now: number) => void): number;
 };
@@ -27,6 +30,8 @@ type Host = {
   isRunning: boolean;
   last: number | null;
   listeners: AbortController;
+  now: () => number;
+  prewarmDeadline: number;
   prewarmed: number;
 };
 
@@ -122,7 +127,14 @@ function prewarmFrame(host: Host): void {
     return;
   }
 
-  const isGpuDone = isFenceDone(host);
+  const isOverdue = host.now() >= host.prewarmDeadline;
+
+  if (isOverdue && !host.isRevealed) {
+    host.prewarmed = PREWARM_STEPS;
+    runPrewarmStage(host, field);
+  }
+
+  const isGpuDone = isOverdue || isFenceDone(host);
 
   if (isGpuDone && host.isRevealed) {
     host.isReady = true;
@@ -164,6 +176,8 @@ function init(host: Host, command: Extract<FlowFieldCommand, { type: 'init' }>):
   host.field = field;
   applyViewport(field, command.viewport);
 
+  host.prewarmDeadline = host.now() + PREWARM_DEADLINE_MS;
+
   command.canvas.addEventListener('webglcontextlost', () => fail(host, 'context-lost'), {
     signal: host.listeners.signal,
   });
@@ -198,6 +212,8 @@ export function createWorkerHost(deps: WorkerHostDeps): {
     isRunning: false,
     last: null,
     listeners: new AbortController(),
+    now: deps.now ?? (() => performance.now()),
+    prewarmDeadline: Infinity,
     prewarmed: 0,
   };
 

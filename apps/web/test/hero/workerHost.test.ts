@@ -5,6 +5,7 @@ import type { FlowField } from '../../src/features/hero/flowField/renderer';
 import {
   createWorkerHost,
   FENCE_WAIT_FRAMES,
+  PREWARM_DEADLINE_MS,
   PREWARM_SLICE,
   PREWARM_STEPS,
 } from '../../src/features/hero/flowField/workerHost';
@@ -17,9 +18,13 @@ function createFrames() {
   let now = 0;
 
   return {
+    advance(ms: number) {
+      now += ms;
+    },
     cancelFrame: vi.fn((id: number) => {
       pending.delete(id);
     }),
+    now: () => now,
     pendingCount: () => pending.size,
     requestFrame: vi.fn((callback: (now: number) => void) => {
       const id = nextId;
@@ -62,6 +67,7 @@ function setup(field: FlowField | null = createFakeField()) {
   const host = createWorkerHost({
     cancelFrame: frames.cancelFrame,
     createField: () => field,
+    now: frames.now,
     post,
     requestFrame: frames.requestFrame,
   });
@@ -183,6 +189,27 @@ describe('createWorkerHost', () => {
     assert.equal(field.step.mock.calls.length, PREWARM_STEPS);
     assert.deepEqual(events, [{ bufferHeight: 900, bufferWidth: 1200, type: 'ready' }]);
     assert.ok(frameCount <= stages * (FENCE_WAIT_FRAMES + 1) + 1);
+  });
+
+  it('reveals the field at the prewarm deadline whatever stalls it', () => {
+    const field = createFakeField();
+    const { events, frames, init } = setup(field);
+
+    field.fence.mockImplementation(() => () => false);
+    init();
+    frames.runFrame();
+    frames.runFrame();
+
+    assert.deepEqual(events, []);
+
+    frames.advance(PREWARM_DEADLINE_MS);
+    frames.runFrame();
+
+    assert.equal(field.step.mock.calls.length, PREWARM_SLICE);
+    assert.equal(field.revealNow.mock.calls.length, 1);
+    assert.deepEqual(field.render.mock.calls, [[0]]);
+    assert.deepEqual(events, [{ bufferHeight: 900, bufferWidth: 1200, type: 'ready' }]);
+    assert.equal(frames.pendingCount(), 0);
   });
 
   it('applies theme commands that arrive during prewarm', () => {
