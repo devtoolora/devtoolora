@@ -18,6 +18,7 @@ import { useEffect } from 'react';
 import { adoptInlinedStylesheets, dropOrphanedInlineStyles } from './lib/adoptInlinedStylesheets';
 import './styles/base.css';
 import styles from './root.module.scss';
+import { listenForStaleChunks } from './lib/reloadOnStaleChunk';
 import { whenIdleAfterLoad } from './lib/whenIdleAfterLoad';
 
 // connect-src keeps every request on this origin, except the anonymous, cookieless page-view
@@ -41,6 +42,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
 
   useEffect(() => dropOrphanedInlineStyles(), [pathname]);
+
+  useEffect(() => listenForStaleChunks(), []);
 
   useEffect(() => {
     // The load event fires before React Router hydrates; browser tests wait for this marker.
