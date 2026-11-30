@@ -4,61 +4,158 @@ import { runInNewContext } from 'node:vm';
 import { serviceWorkerSource } from '../../scripts/vite/service-worker';
 
 type Listener = (event: Record<string, unknown>) => void;
+type CacheEntries = Map<string, string>;
+
+const ORIGIN = 'https://example.test';
+const CURRENT = 'devtoolora-abc123def456';
+const ASSET = '/assets/app-AbCd1234.js';
+
+const keyOf = (request: string | { url: string }) =>
+  typeof request === 'string' ? request : request.url;
+
+function read(entries: CacheEntries | undefined, request: string | { url: string }) {
+  const body = entries?.get(keyOf(request));
+
+  return body === undefined ? undefined : new Response(body);
+}
 
 // Runs the shipped source in an empty context, so any reference outside the function fails.
-function startWorker(precache: string[], fetch?: (request: unknown) => Promise<Response>) {
+function startWorker(
+  precache: string[],
+  fetch?: (request: unknown) => Promise<Response>,
+  existing: Record<string, Record<string, string>> = {},
+) {
   const listeners = new Map<string, Listener>();
   const added: string[] = [];
   const stored: string[] = [];
   const takeovers: string[] = [];
-  const cache = {
-    add: async (url: string) => void added.push(url),
-    put: async (request: { url: string }) => void stored.push(request.url),
+  const store = new Map(
+    Object.entries(existing).map(([name, entries]) => [name, new Map(Object.entries(entries))]),
+  );
+
+  const open = async (name: string) => {
+    const entries = store.get(name) ?? new Map<string, string>();
+
+    store.set(name, entries);
+
+    return {
+      add: async (url: string) => void added.push(url),
+      match: async (request: string | { url: string }) => read(entries, request),
+      put: async (request: { url: string }) => void stored.push(request.url),
+    };
   };
+
   const self = {
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
     clients: { claim: async () => void takeovers.push('claim') },
-    location: { origin: 'https://example.test' },
+    location: { origin: ORIGIN },
     skipWaiting: async () => void takeovers.push('skipWaiting'),
   };
 
   runInNewContext(serviceWorkerSource(precache, 'abc123def456'), {
+    Promise,
+    Response,
+    Set,
     URL,
     caches: {
-      delete: async (key: string) => void takeovers.push(`delete ${key}`),
-      keys: async () => ['devtoolora-old', 'devtoolora-abc123def456'],
-      match: async () => undefined,
-      open: async () => cache,
+      delete: async (key: string) => {
+        if (key.endsWith('-locked')) throw new Error(`cannot delete ${key}`);
+
+        store.delete(key);
+        takeovers.push(`delete ${key}`);
+      },
+      keys: async () => [...store.keys()],
+      open,
     },
     fetch,
     self,
   });
 
-  return { added, listeners, stored, takeovers };
+  const run = async (type: string) => {
+    const pending: Promise<unknown>[] = [];
+
+    listeners.get(type)?.({ waitUntil: (promise: Promise<unknown>) => pending.push(promise) });
+    await Promise.all(pending);
+  };
+
+  const respond = async (path: string, mode = 'cors'): Promise<string> => {
+    let pending: Promise<Response> | undefined;
+
+    listeners.get('fetch')?.({
+      request: { method: 'GET', mode, url: `${ORIGIN}${path}` },
+      respondWith: (response: Promise<Response>) => (pending = response),
+    });
+
+    const response = await pending;
+
+    return response?.type === 'error' ? 'error' : ((await response?.text()) ?? 'none');
+  };
+
+  return { added, listeners, respond, run, store, stored, takeovers };
 }
+
+const offline = async (): Promise<Response> => {
+  throw new TypeError('offline');
+};
+
+const online = async (request: unknown): Promise<Response> =>
+  new Response(`network ${new URL((request as { url: string }).url).pathname}`);
 
 describe('service worker source', () => {
   it('precaches the app shell under the versioned cache name', async () => {
-    const { added, listeners } = startWorker(['/', '/tools']);
-    const pending: Promise<unknown>[] = [];
+    const { added, run } = startWorker(['/', '/tools']);
 
-    listeners.get('install')?.({ waitUntil: (promise: Promise<unknown>) => pending.push(promise) });
-    await Promise.all(pending);
+    await run('install');
 
     assert.deepEqual(added, ['/', '/tools']);
     assert.match(serviceWorkerSource([], 'abc123def456'), /"devtoolora-abc123def456"/);
   });
 
-  it('waits for old tabs to close before taking over', async () => {
-    const { listeners, takeovers } = startWorker(['/']);
-    const pending: Promise<unknown>[] = [];
-    const waitUntil = (promise: Promise<unknown>) => pending.push(promise);
+  it('takes over open tabs and deletes older generations', async () => {
+    const { run, store, takeovers } = startWorker(['/'], undefined, {
+      'devtoolora-old': {},
+      [CURRENT]: {},
+      'other-cache': {},
+    });
 
-    listeners.get('install')?.({ waitUntil });
-    listeners.get('activate')?.({ waitUntil });
-    await Promise.all(pending);
+    await run('install');
+    await run('activate');
 
-    assert.deepEqual(takeovers, ['delete devtoolora-old', 'claim']);
+    assert.deepEqual([...store.keys()], [CURRENT, 'other-cache']);
+    assert.deepEqual(takeovers, ['skipWaiting', 'delete devtoolora-old', 'claim']);
+  });
+
+  it('takes over open tabs even when cleanup fails', async () => {
+    const { run, takeovers } = startWorker(['/'], undefined, { 'devtoolora-locked': {} });
+
+    await run('activate');
+
+    assert.deepEqual(takeovers, ['claim']);
+  });
+
+  it('serves hashed assets from the cache first', async () => {
+    const worker = startWorker([ASSET], online, { [CURRENT]: { [`${ORIGIN}${ASSET}`]: 'cached' } });
+
+    assert.equal(await worker.respond(ASSET), 'cached');
+  });
+
+  it('fetches every other URL from the network first', async () => {
+    const worker = startWorker([ASSET], online, {
+      [CURRENT]: { [`${ORIGIN}/tools/base64.data`]: 'cached', [`${ORIGIN}/`]: 'cached' },
+    });
+
+    assert.equal(await worker.respond('/tools/base64.data'), 'network /tools/base64.data');
+    assert.equal(await worker.respond('/', 'navigate'), 'network /');
+  });
+
+  it('falls back to the cache while offline', async () => {
+    const worker = startWorker([ASSET], offline, {
+      [CURRENT]: { [`${ORIGIN}/logo.svg`]: 'cached', '/__spa-fallback.html': 'shell' },
+    });
+
+    assert.equal(await worker.respond('/logo.svg'), 'cached');
+    assert.equal(await worker.respond('/tools/base64.data'), 'error');
+    assert.equal(await worker.respond('/tools/base64', 'navigate'), 'shell');
   });
 
   it('ignores cross-origin and non-GET requests', () => {

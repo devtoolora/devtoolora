@@ -6,75 +6,72 @@ import { join } from 'node:path';
 // parameters and service worker globals.
 function serviceWorker(cacheName: string, appShell: string[]): void {
   const worker = self as unknown as ServiceWorkerGlobalScope;
+  // Only the hashed assets never change; every other URL keeps its name across deploys.
+  const immutable = new Set(appShell.filter((url) => url.startsWith('/assets/')));
+  const fromCache = (request: RequestInfo): Promise<Response | undefined> =>
+    caches.open(cacheName).then((cache) => cache.match(request, { ignoreVary: true }));
 
-  function cacheCopy(request: Request, response: Response): Response {
-    // A 404 or a partial 206 (wasm range requests) must never be served from the cache forever.
-    if (!response.ok || response.status !== 200) return response;
+  function fromNetwork(request: Request): Promise<Response> {
+    return fetch(request).then((response) => {
+      // A 404 or a partial 206 (wasm range requests) must never be served from the cache.
+      if (response.status !== 200) return response;
 
-    const copy = response.clone();
+      const copy = response.clone();
 
-    void caches.open(cacheName).then((cache) => cache.put(request, copy));
+      void caches.open(cacheName).then((cache) => cache.put(request, copy));
 
-    return response;
+      return response;
+    });
   }
 
-  // No skipWaiting: open tabs keep their hashed chunks until every tab closes.
+  // A cached canonical URL redirect cannot be replayed as a navigation response.
+  function replayable(cached: Response | undefined): Response {
+    if (!cached?.redirected) return cached ?? Response.error();
+
+    return new Response(cached.body, cached);
+  }
+
+  // A waiting worker would keep open tabs on the old build across deploys, so take over at once.
   worker.addEventListener('install', (event) => {
     event.waitUntil(
       caches
         .open(cacheName)
-        .then((cache) => Promise.allSettled(appShell.map((url) => cache.add(url)))),
+        .then((cache) => Promise.allSettled(appShell.map((url) => cache.add(url))))
+        .then(() => worker.skipWaiting()),
     );
   });
 
+  // Tabs still on the old build lose its chunks here; reloadOnStaleChunk moves them to this one.
   worker.addEventListener('activate', (event) => {
+    const isOld = (key: string) => key.startsWith('devtoolora-') && key !== cacheName;
+
     event.waitUntil(
       caches
         .keys()
-        .then((keys) =>
-          Promise.all(keys.filter((key) => key !== cacheName).map((key) => caches.delete(key))),
-        )
-        // Without skipWaiting no old tab is left, so claim only takes pages from the first visit.
+        .then((keys) => Promise.all(keys.filter(isOld).map((key) => caches.delete(key))))
+        .catch(() => undefined)
         .then(() => worker.clients.claim()),
     );
   });
 
   worker.addEventListener('fetch', (event) => {
     const { request } = event;
+    const url = new URL(request.url);
 
-    if (request.method !== 'GET' || new URL(request.url).origin !== worker.location.origin) return;
+    if (request.method !== 'GET' || url.origin !== worker.location.origin) return;
 
-    if (request.mode === 'navigate') {
-      event.respondWith(
-        fetch(request)
-          .then((response) => cacheCopy(request, response))
-          .catch(() =>
-            caches
-              .match(request, { ignoreVary: true })
-              .then((cached) => cached ?? caches.match('/__spa-fallback.html'))
-              .then((cached) => {
-                if (!cached?.redirected) return cached ?? Response.error();
-
-                // A cached canonical URL redirect cannot be replayed as a navigation response.
-                return new Response(cached.body, {
-                  headers: cached.headers,
-                  status: cached.status,
-                  statusText: cached.statusText,
-                });
-              }),
-          ),
-      );
+    if (immutable.has(url.pathname)) {
+      event.respondWith(fromCache(request).then((cached) => cached ?? fromNetwork(request)));
 
       return;
     }
 
-    event.respondWith(
-      caches
-        .match(request, { ignoreVary: true })
-        .then(
-          (cached) => cached ?? fetch(request).then((response) => cacheCopy(request, response)),
-        ),
-    );
+    const fallback = () =>
+      fromCache(request).then((cached) =>
+        request.mode === 'navigate' && !cached ? fromCache('/__spa-fallback.html') : cached,
+      );
+
+    event.respondWith(fromNetwork(request).catch(() => fallback().then(replayable)));
   });
 }
 
