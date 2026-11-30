@@ -4,6 +4,7 @@ import type { FlowFieldEvent, FlowFieldViewport } from '../../src/features/hero/
 import type { FlowField } from '../../src/features/hero/flowField/renderer';
 import {
   createWorkerHost,
+  FENCE_WAIT_FRAMES,
   PREWARM_SLICE,
   PREWARM_STEPS,
 } from '../../src/features/hero/flowField/workerHost';
@@ -163,6 +164,25 @@ describe('createWorkerHost', () => {
     frames.runFrame();
 
     assert.deepEqual(events, [{ bufferHeight: 900, bufferWidth: 1200, type: 'ready' }]);
+  });
+
+  it('reaches ready in bounded frames when the GPU fence never signals', () => {
+    const field = createFakeField();
+    const { events, frames, init } = setup(field);
+    const stages = Math.ceil(PREWARM_STEPS / PREWARM_SLICE) + 1;
+    let frameCount = 0;
+
+    field.fence.mockImplementation(() => () => false);
+    init();
+
+    while (!events.some(({ type }) => type === 'ready') && frameCount < 1000) {
+      frames.runFrame();
+      frameCount += 1;
+    }
+
+    assert.equal(field.step.mock.calls.length, PREWARM_STEPS);
+    assert.deepEqual(events, [{ bufferHeight: 900, bufferWidth: 1200, type: 'ready' }]);
+    assert.ok(frameCount <= stages * (FENCE_WAIT_FRAMES + 1) + 1);
   });
 
   it('applies theme commands that arrive during prewarm', () => {

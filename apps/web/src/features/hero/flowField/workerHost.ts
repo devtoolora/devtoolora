@@ -3,6 +3,8 @@ import type { FlowField } from './renderer';
 
 export const PREWARM_STEPS = 260;
 export const PREWARM_SLICE = 16;
+// a fence may never report SIGNALED (seen in Safari), so prewarm waits a bounded number of frames
+export const FENCE_WAIT_FRAMES = 6;
 
 const MAX_DT = 1 / 30;
 
@@ -16,6 +18,7 @@ export type WorkerHostDeps = {
 type Host = {
   canvas: OffscreenCanvas | null;
   deps: WorkerHostDeps;
+  fenceWaits: number;
   field: FlowField | null;
   frame: number | null;
   isGpuDone: () => boolean;
@@ -97,6 +100,17 @@ function runPrewarmStage(host: Host, field: FlowField): void {
   }
 
   host.isGpuDone = field.fence();
+  host.fenceWaits = 0;
+}
+
+function isFenceDone(host: Host): boolean {
+  if (host.isGpuDone() || host.fenceWaits >= FENCE_WAIT_FRAMES) {
+    return true;
+  }
+
+  host.fenceWaits += 1;
+
+  return false;
 }
 
 // Nothing is presented during prewarm, so rAF gives no backpressure: waiting on a fence keeps the
@@ -108,7 +122,9 @@ function prewarmFrame(host: Host): void {
     return;
   }
 
-  if (host.isGpuDone() && host.isRevealed) {
+  const isGpuDone = isFenceDone(host);
+
+  if (isGpuDone && host.isRevealed) {
     host.isReady = true;
     postSize(host, 'ready');
     syncLoop(host);
@@ -116,7 +132,7 @@ function prewarmFrame(host: Host): void {
     return;
   }
 
-  if (host.isGpuDone()) {
+  if (isGpuDone) {
     runPrewarmStage(host, field);
   }
 
@@ -173,6 +189,7 @@ export function createWorkerHost(deps: WorkerHostDeps): {
   const host: Host = {
     canvas: null,
     deps,
+    fenceWaits: 0,
     field: null,
     frame: null,
     isGpuDone: () => true,
