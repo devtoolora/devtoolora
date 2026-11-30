@@ -8,6 +8,7 @@ import {
   publicPageContent,
   type PublicPageFeature,
   type PublicPageInstall,
+  type PublicPageInstallVariant,
   type PublicPageKind,
   type PublicPageScreenshot,
 } from './publicPageContent';
@@ -87,13 +88,28 @@ function PageScreenshot({ alt, name }: PublicPageScreenshot): React.JSX.Element 
   );
 }
 
-function InstallActions({ command, href, label, note }: PublicPageInstall): React.JSX.Element {
+const installVariantClasses: Record<PublicPageInstallVariant, string | undefined> = {
+  primary: styles.installPrimary,
+  secondary: styles.installSecondary,
+};
+
+function InstallActions({ command, links, note }: PublicPageInstall): React.JSX.Element {
   return (
     <div className={styles.install}>
-      <a className={styles.installAction} href={href} rel="noreferrer" target="_blank">
-        {label}
-        <ExternalLink aria-hidden="true" size={14} />
-      </a>
+      <div className={styles.installLinks}>
+        {links.map(({ href, label, variant }) => (
+          <a
+            className={`${styles.installAction} ${installVariantClasses[variant]}`}
+            href={href}
+            key={href}
+            rel="noreferrer"
+            target="_blank"
+          >
+            {label}
+            <ExternalLink aria-hidden="true" size={14} />
+          </a>
+        ))}
+      </div>
       <p>
         Or open Quick Open (Cmd+P or Ctrl+P) and run <code>{command}</code>
       </p>

@@ -2,7 +2,7 @@ import { ArrowRight, ExternalLink, Globe2 } from 'lucide-react';
 import type React from 'react';
 import { Link } from 'react-router';
 import { BrandMark } from '@components';
-import { MARKETPLACE_URL } from '@/lib/siteLinks';
+import { MARKETPLACE_URL, OPEN_VSX_URL } from '@/lib/siteLinks';
 import styles from './EcosystemSection.module.scss';
 
 function VsCodeIcon({ size = 16 }: { size?: number }): React.JSX.Element {
@@ -130,6 +130,12 @@ function EcosystemCopy(): React.JSX.Element {
           <ExternalLink aria-hidden="true" size={15} />
         </a>
       </div>
+      <p className={styles.registryNote}>
+        Using Cursor or Antigravity?{' '}
+        <a href={OPEN_VSX_URL} rel="noreferrer" target="_blank">
+          Get it on Open VSX
+        </a>
+      </p>
     </div>
   );
 }

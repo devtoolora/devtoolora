@@ -60,6 +60,12 @@
   }
 }
 
+.installLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .installAction {
   display: inline-flex;
   align-items: center;
@@ -68,13 +74,24 @@
   padding: 0 16px;
   border: 1px solid var(--color-signal);
   border-radius: 6px;
+  font: 600 var(--font-size-xs) var(--font-mono);
+}
+
+.installPrimary {
   background: var(--color-signal);
   color: var(--color-void);
-  font: 600 var(--font-size-xs) var(--font-mono);
 
   &:hover {
     background: transparent;
     color: var(--color-signal);
+  }
+}
+
+.installSecondary {
+  color: var(--color-signal);
+
+  &:hover {
+    background: var(--color-signal-soft);
   }
 }
 
