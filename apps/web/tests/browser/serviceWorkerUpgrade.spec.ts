@@ -32,6 +32,7 @@ async function waitForController(page: Page): Promise<void> {
 // A server of its own swaps the worker the way a deploy does, since Playwright cannot route the
 // browser's update check. Its own origin also keeps this test's caches away from other tests.
 async function startDeployServer(getScript: () => string) {
+  const requested: string[] = [];
   const server = await preview({
     configFile: 'apps/web/vite.preview.config.ts',
     logLevel: 'silent',
@@ -39,7 +40,11 @@ async function startDeployServer(getScript: () => string) {
       {
         configurePreviewServer(previewServer) {
           previewServer.middlewares.use((request, response, next) => {
-            if (request.url?.split('?')[0] !== '/sw.js') return next();
+            const path = request.url?.split('?')[0] ?? '';
+
+            requested.push(path);
+
+            if (path !== '/sw.js') return next();
 
             response.setHeader('Cache-Control', 'no-cache');
             response.setHeader('Content-Type', 'text/javascript');
@@ -55,7 +60,7 @@ async function startDeployServer(getScript: () => string) {
 
   if (!origin) throw new Error('The deploy preview server has no URL.');
 
-  return { close: () => server.close(), origin };
+  return { close: () => server.close(), origin, requested };
 }
 
 function readWorkerState(page: Page) {
@@ -94,16 +99,22 @@ test('a new deploy takes over an open tab on a normal reload', async ({ page }) 
 
     await waitForController(page);
     script = buildA.replace(previousCache, NEXT_CACHE);
+    server.requested.length = 0;
     await page.reload();
 
     await expect
       .poll(() => readWorkerState(page), { timeout: 30_000 })
       .toEqual({
-        caches: [NEXT_CACHE],
+        caches: ['devtoolora-assets', NEXT_CACHE].sort(),
         isControlled: true,
         isWaiting: false,
         state: 'activated',
       });
+
+    // Build B ships the same hashed assets, so the upgrade downloads none of them again.
+    const precached = new Set(buildA.match(/\/assets\/[^"]+/g));
+
+    expect(server.requested.filter((path) => precached.has(path))).toEqual([]);
 
     await expect(page.locator('canvas.devtoolora[data-ready="true"]')).toBeVisible({
       timeout: LIVE_FIELD_TIMEOUT,
