@@ -1,6 +1,7 @@
 # Dev Toolora for VS Code
 
 [Web](https://devtoolora.com) · [GitHub](https://github.com/devtoolora/devtoolora) ·
+[Open VSX](https://open-vsx.org/extension/devtoolora/devtoolora) ·
 [Report a bug](https://github.com/devtoolora/devtoolora/issues)
 
 <!-- Demo GIF goes here: select text, run a tool, put the result back. -->
