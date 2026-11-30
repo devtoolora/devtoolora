@@ -1,10 +1,13 @@
 # Dev Toolora
 
 [Try it on the web](https://devtoolora.com) ·
-[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=devtoolora.devtoolora)
+[Install for VS Code](https://marketplace.visualstudio.com/items?itemName=devtoolora.devtoolora) ·
+[Get it on Open VSX](https://open-vsx.org/extension/devtoolora/devtoolora) for Cursor, Antigravity
+and other editors that use Open VSX
 
 [![VS Marketplace version](https://img.shields.io/visual-studio-marketplace/v/devtoolora.devtoolora)](https://marketplace.visualstudio.com/items?itemName=devtoolora.devtoolora)
 [![VS Marketplace installs](https://img.shields.io/visual-studio-marketplace/i/devtoolora.devtoolora)](https://marketplace.visualstudio.com/items?itemName=devtoolora.devtoolora)
+[![Open VSX version](https://img.shields.io/open-vsx/v/devtoolora/devtoolora)](https://open-vsx.org/extension/devtoolora/devtoolora)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/devtoolora/devtoolora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devtoolora/devtoolora/actions/workflows/ci.yml)
 
@@ -63,7 +66,8 @@ the web build and one VSIX package for every platform as GitHub Actions artifact
 
 To release, set the same version in `package.json` and `apps/vscode/package.json`, add its section
 to `CHANGELOG.md` and push a `vX.Y.Z` tag. CI then creates a draft GitHub release with the VSIX
-package and the web build. Publishing it and the Marketplace and Open VSX uploads stay manual.
+package and the web build. Publishing that draft by hand uploads the VSIX to the Marketplace and
+Open VSX and deploys the web app.
 
 ## Privacy
 
