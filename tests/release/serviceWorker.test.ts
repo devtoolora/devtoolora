@@ -10,8 +10,10 @@ const ORIGIN = 'https://example.test';
 const CURRENT = 'devtoolora-abc123def456';
 const ASSET = '/assets/app-AbCd1234.js';
 
+const ASSETS = 'devtoolora-assets';
+
 const keyOf = (request: string | { url: string }) =>
-  typeof request === 'string' ? request : request.url;
+  new URL(typeof request === 'string' ? request : request.url, ORIGIN).href;
 
 function read(entries: CacheEntries | undefined, request: string | { url: string }) {
   const body = entries?.get(keyOf(request));
@@ -30,7 +32,10 @@ function startWorker(
   const stored: string[] = [];
   const takeovers: string[] = [];
   const store = new Map(
-    Object.entries(existing).map(([name, entries]) => [name, new Map(Object.entries(entries))]),
+    Object.entries(existing).map(([name, entries]) => [
+      name,
+      new Map(Object.entries(entries).map(([url, body]) => [keyOf(url), body])),
+    ]),
   );
 
   const open = async (name: string) => {
@@ -39,7 +44,12 @@ function startWorker(
     store.set(name, entries);
 
     return {
-      add: async (url: string) => void added.push(url),
+      add: async (url: string) => {
+        added.push(url);
+        entries.set(keyOf(url), `precached ${url}`);
+      },
+      delete: async (request: { url: string }) => entries.delete(keyOf(request)),
+      keys: async () => [...entries.keys()].map((url) => ({ url })),
       match: async (request: string | { url: string }) => read(entries, request),
       put: async (request: { url: string }) => void stored.push(request.url),
     };
@@ -103,12 +113,32 @@ const online = async (request: unknown): Promise<Response> =>
 
 describe('service worker source', () => {
   it('precaches the app shell under the versioned cache name', async () => {
-    const { added, run } = startWorker(['/', '/tools']);
+    const { added, run, store } = startWorker(['/', '/tools']);
 
     await run('install');
 
     assert.deepEqual(added, ['/', '/tools']);
+    assert.deepEqual([...store.keys()], [CURRENT, ASSETS]);
     assert.match(serviceWorkerSource([], 'abc123def456'), /"devtoolora-abc123def456"/);
+  });
+
+  it('downloads only new hashed assets and drops the ones the build no longer uses', async () => {
+    const kept = '/assets/kept-AbCd1234.js';
+    const dropped = '/assets/dropped-AbCd1234.js';
+    const added = '/assets/added-AbCd1234.js';
+    const worker = startWorker(['/', kept, added], undefined, {
+      [ASSETS]: { [kept]: 'cached', [dropped]: 'cached' },
+    });
+
+    await worker.run('install');
+    await worker.run('activate');
+
+    assert.deepEqual(worker.added, ['/', added]);
+
+    assert.deepEqual([...(worker.store.get(ASSETS)?.keys() ?? [])].sort(), [
+      keyOf(added),
+      keyOf(kept),
+    ]);
   });
 
   it('takes over open tabs and deletes older generations', async () => {
@@ -121,7 +151,7 @@ describe('service worker source', () => {
     await run('install');
     await run('activate');
 
-    assert.deepEqual([...store.keys()], [CURRENT, 'other-cache']);
+    assert.deepEqual([...store.keys()], [CURRENT, 'other-cache', ASSETS]);
     assert.deepEqual(takeovers, ['skipWaiting', 'delete devtoolora-old', 'claim']);
   });
 
@@ -134,7 +164,7 @@ describe('service worker source', () => {
   });
 
   it('serves hashed assets from the cache first', async () => {
-    const worker = startWorker([ASSET], online, { [CURRENT]: { [`${ORIGIN}${ASSET}`]: 'cached' } });
+    const worker = startWorker([ASSET], online, { [ASSETS]: { [ASSET]: 'cached' } });
 
     assert.equal(await worker.respond(ASSET), 'cached');
   });
