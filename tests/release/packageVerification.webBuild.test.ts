@@ -532,6 +532,17 @@ describe('package verification', () => {
     }
   });
 
+  it('inlines the brand logo instead of loading or preloading theme images', () => {
+    const webRoot = join(process.cwd(), 'out/web');
+
+    for (const page of ['index.html', 'tools/json-format/index.html', 'about/index.html']) {
+      const html = readFileSync(join(webRoot, page), 'utf8');
+
+      assert.doesNotMatch(html, /\/logo(-light)?\.svg/, `${page} loads a logo image`);
+      assert.match(html, /<svg aria-hidden="true" class="[^"]*brandLogo/, `${page} has no logo`);
+    }
+  });
+
   it('keeps web metadata generated, complete, and separate from executable tools', () => {
     const metadataSource = readFileSync(
       join(process.cwd(), 'apps', 'web', 'src', 'toolMetadata.generated.ts'),

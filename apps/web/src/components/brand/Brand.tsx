@@ -29,8 +29,14 @@ export function Brand(): React.JSX.Element {
 export function BrandMark({ size = 'lg' }: BrandMarkProps): React.JSX.Element {
   return (
     <span className={`${styles.brandMark} ${brandMarkSizeClasses[size]}`}>
-      <img alt="" className={styles.brandLogoDark} src="/logo.svg" />
-      <img alt="" className={styles.brandLogoLight} src="/logo-light.svg" />
+      {/* Inline, so the logo is in the first paint and its colors follow the theme. */}
+      <svg aria-hidden="true" className={styles.brandLogo} focusable="false" viewBox="0 0 64 64">
+        <rect height="16" rx="3.5" width="16" x="4" y="4" />
+        <rect height="16" rx="3.5" width="16" x="24" y="4" />
+        <rect className={styles.brandLogoAccent} height="16" rx="3.5" width="16" x="44" y="4" />
+        <rect height="16" rx="3.5" width="16" x="24" y="24" />
+        <rect height="16" rx="3.5" width="16" x="24" y="44" />
+      </svg>
     </span>
   );
 }

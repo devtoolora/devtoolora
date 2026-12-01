@@ -35,13 +35,18 @@
 .brandMark {
   position: relative;
   display: inline-block;
+}
 
-  img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
+.brandLogo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--color-signal);
+}
+
+.brandLogoAccent {
+  fill: var(--color-calibration);
 }
 
 .sizeLg {
@@ -68,16 +73,7 @@
   flex: 0 0 28px;
 }
 
-.brandLogoLight {
-  display: none;
-}
-
-:root[data-theme='light'] {
-  .brandLogoDark {
-    display: none;
-  }
-
-  .brandLogoLight {
-    display: block;
-  }
+// The light logo (public/logo-light.svg) uses a brighter orange than the calibration token.
+:root[data-theme='light'] .brandLogoAccent {
+  fill: #e0600a;
 }
