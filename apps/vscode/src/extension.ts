@@ -5,6 +5,7 @@ import { getTool } from './extension/toolRegistry';
 import { base64EncodeFiles } from './extension/fileEncoding';
 import { runToolInteractive, suggestToolsForSelection } from './extension/interactiveRunner';
 import { applyResult, getResultSource } from './extension/resultActions';
+import { openReviewPage, RatingPrompt } from './extension/ratingPrompt';
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new DevTooloraViewProvider(context.extensionUri, context.globalState);
@@ -60,7 +61,19 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
   );
 
-  provider.onResultAction(applyResult);
+  context.subscriptions.push(
+    vscode.commands.registerCommand('devToolora.rate', async () => {
+      await openReviewPage();
+    }),
+  );
+
+  const ratingPrompt = new RatingPrompt(context.globalState);
+
+  provider.onResultAction(async (action, result, source) => {
+    await applyResult(action, result, source);
+    // Not awaited: the prompt waits for an answer and must not hold up the result action.
+    void ratingPrompt.recordUse();
+  });
 }
 
 export function getToolForTests(id: string): SerializedToolDefinition {

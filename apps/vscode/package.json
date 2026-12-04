@@ -145,8 +145,24 @@
         "command": "devToolora.base64EncodeFile",
         "title": "Base64 Encode File",
         "category": "Dev Toolora"
+      },
+      {
+        "command": "devToolora.rate",
+        "title": "Rate Dev Toolora",
+        "category": "Dev Toolora",
+        "icon": "$(star-empty)"
       }
     ],
+    "configuration": {
+      "title": "Dev Toolora",
+      "properties": {
+        "devToolora.showRatingPrompt": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ask for a rating, at most twice, after you have used the tools for a few days. Uses are counted only on this computer and nothing is sent anywhere."
+        }
+      }
+    },
     "menus": {
       "editor/context": [
         {
@@ -177,6 +193,11 @@
           "command": "devToolora.runTool",
           "when": "view == devToolora.toolbox",
           "group": "navigation@10"
+        },
+        {
+          "command": "devToolora.rate",
+          "when": "view == devToolora.toolbox",
+          "group": "9_feedback@10"
         }
       ]
     }

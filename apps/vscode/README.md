@@ -11,7 +11,9 @@ encode and decode Base64, URLs and JWTs, generate UUIDs and hashes, convert time
 text and much more. Select text, pick a tool and put the result back without leaving your file.
 
 Nothing you paste, select or open is sent anywhere. The extension has no accounts, no analytics and
-no telemetry, and it makes no network requests.
+no telemetry, and it makes no network requests. After a few days of use it may ask for a rating;
+it counts tool uses only on your computer, and you can turn the request off with the
+`devToolora.showRatingPrompt` setting.
 
 ## Popular tools
 
@@ -47,6 +49,7 @@ Toolora runs every tool inside your editor, so your data never leaves your compu
 | Dev Toolora: Run Tool... | Find a tool by name and open it. |
 | Dev Toolora: Base64 Encode File | Encode a file from the Explorer. |
 | Dev Toolora: Open Active Tool in Editor | Open the current tool in an editor tab. |
+| Dev Toolora: Rate Dev Toolora | Open the extension's review page. |
 
 ## Good to know
 
