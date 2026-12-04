@@ -1,9 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { preview } from 'vite';
 
-// The worker only reports ready once the GPU has drawn the prewarmed field, which takes about a
-// minute on the software GPU of headless Chromium.
-const LIVE_FIELD_TIMEOUT = 120_000;
 // A deploy changes the worker only through its cache version, so build B is build A renamed.
 const NEXT_CACHE = 'devtoolora-0123456789ab';
 
@@ -79,10 +76,28 @@ function readWorkerState(page: Page) {
   });
 }
 
-test('a new deploy takes over an open tab on a normal reload', async ({ page }) => {
-  test.setTimeout(LIVE_FIELD_TIMEOUT + 60_000);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+// Console errors, page errors and failed requests: a broken upgrade surfaces as one of these.
+function collectProblems(page: Page): string[] {
+  const problems: string[] = [];
 
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+  });
+
+  page.on('pageerror', (error) => problems.push(`page: ${error.message}`));
+  page.on('requestfailed', (request) => problems.push(`failed: ${request.url()}`));
+
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+  });
+
+  return problems;
+}
+
+test('a new deploy takes over an open tab on a normal reload', async ({ page }) => {
+  test.setTimeout(60_000);
+
+  const problems = collectProblems(page);
   const buildA = await (await page.request.get('/sw.js')).text();
   const previousCache = cacheName(buildA);
   let script = buildA;
@@ -116,9 +131,9 @@ test('a new deploy takes over an open tab on a normal reload', async ({ page }) 
 
     expect(server.requested.filter((path) => precached.has(path))).toEqual([]);
 
-    await expect(page.locator('canvas.devtoolora[data-ready="true"]')).toBeVisible({
-      timeout: LIVE_FIELD_TIMEOUT,
-    });
+    // The reloaded tab, now controlled by build B, hydrated without errors.
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    expect(problems).toEqual([]);
   } finally {
     await server.close();
   }
