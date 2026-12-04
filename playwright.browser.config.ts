@@ -29,8 +29,19 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      ...(isGate ? { grep: /@gate/ } : { grepInvert: /@gate/ }),
+      ...(isGate ? { grep: /@gate/ } : { grepInvert: /@gate|@gpu/ }),
     },
-    ...(isGate ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: /@gate/ }] : []),
+    ...(isGate
+      ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: /@gate/ }]
+      : [
+          // Tests that wait for the live hero share SwiftShader with each other; side by side they
+          // starve the CPU and miss their deadline, so they take turns.
+          {
+            name: 'chromium-gpu',
+            use: { ...devices['Desktop Chrome'] },
+            grep: /@gpu/,
+            workers: 1,
+          },
+        ]),
   ],
 });

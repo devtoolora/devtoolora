@@ -24,7 +24,7 @@ test('reduced motion keeps the hero glow without loading the renderer', async ({
   );
 });
 
-test('renders the hero canvas at display resolution', async ({ page }) => {
+test('renders the hero canvas at display resolution', { tag: '@gpu' }, async ({ page }) => {
   test.setTimeout(LIVE_FIELD_TIMEOUT + 30_000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 862, height: 900 });
@@ -60,7 +60,7 @@ test('renders the hero canvas at display resolution', async ({ page }) => {
     .toBeGreaterThanOrEqual(1200);
 });
 
-test('live hero leaves the main thread free', async ({ page }) => {
+test('live hero leaves the main thread free', { tag: '@gpu' }, async ({ page }) => {
   test.setTimeout(LIVE_FIELD_TIMEOUT + 30_000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   // A phone viewport: the case that matters, and the cheaper field for the software GPU.
